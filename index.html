@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Currency Converter</title>
+    <!-- Иконка сайта во вкладке браузера (Favicon). Замените href на ссылку к вашей картинке или путь к файлу (например, "icon.png") -->
+    <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💱</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #008000;
+        }
+        /* Скрытие стрелок у числовых полей */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        /* Стилизация скроллбара для списка валют */
+        .currency-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .currency-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        .currency-scroll::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center px-5 py-8">
+
+    <div class="w-full max-w-[380px] flex flex-col">
+        <!-- Верхний заголовок -->
+        <header class="text-center mb-7">
+            <h1 class="text-[26px] font-bold text-[#BFFF00] tracking-tight mb-2">Currency Converter</h1>
+            <p class="text-[14px] text-[#BFFF00] leading-snug px-2">
+                Check live rates, set rate alerts, receive notifications and more.
+            </p>
+        </header>
+
+        <!-- Белая карточка конвертера -->
+        <main class="bg-white rounded-[20px] p-5 box-border w-full shadow-xl relative">
+            
+            <!-- Верхняя секция: Amount -->
+            <div class="mb-2">
+                <label for="amount-input" class="block text-[13px] text-[#888888] mb-3">Amount</label>
+                <div class="flex items-center justify-between gap-2.5 w-full">
+                    <!-- Селектор исходной валюты -->
+                    <button id="from-selector-btn" type="button" class="flex items-center gap-2.5 shrink-0 focus:outline-none group">
+                        <img id="from-flag" src="https://flagcdn.com/w80/sg.png" alt="SGD" class="w-10 h-10 rounded-full object-cover border border-gray-100 shadow-sm shrink-0">
+                        <span id="from-code" class="text-[19px] font-bold text-[#1A1A1A] tracking-wide">SGD</span>
+                        <svg class="w-4 h-4 text-[#666666] group-hover:text-black transition-colors" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Поле ввода суммы -->
+                    <input id="amount-input" type="number" step="any" min="0" value="1000.00" class="flex-1 min-w-0 w-full max-w-[160px] box-border bg-[#f0f0f0] text-[#333333] text-[18px] font-semibold text-right px-3 py-2.5 rounded-[10px] border-0 focus:outline-none focus:ring-2 focus:ring-[#1D249B]/30">
+                </div>
+            </div>
+
+            <!-- Разделитель с синей кнопкой обмена -->
+            <div class="relative flex items-center justify-center my-6">
+                <div class="w-full h-[1px] bg-[#EAEAEA]"></div>
+                <button id="swap-btn" type="button" aria-label="Swap currencies" class="absolute w-11 h-11 rounded-full bg-[#1D249B] hover:bg-[#161c7a] active:scale-95 text-white flex items-center justify-center shadow-md transition-all cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Нижняя секция: Converted Amount -->
+            <div>
+                <label for="converted-input" class="block text-[13px] text-[#888888] mb-3">Converted Amount</label>
+                <div class="flex items-center justify-between gap-2.5 w-full">
+                    <!-- Селектор целевой валюты -->
+                    <button id="to-selector-btn" type="button" class="flex items-center gap-2.5 shrink-0 focus:outline-none group">
+                        <img id="to-flag" src="https://flagcdn.com/w80/us.png" alt="USD" class="w-10 h-10 rounded-full object-cover border border-gray-100 shadow-sm shrink-0">
+                        <span id="to-code" class="text-[19px] font-bold text-[#1A1A1A] tracking-wide">USD</span>
+                        <svg class="w-4 h-4 text-[#666666] group-hover:text-black transition-colors" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Поле результата (можно редактировать для обратного расчёта) -->
+                    <input id="converted-input" type="number" step="any" min="0" value="736.70" class="flex-1 min-w-0 w-full max-w-[160px] box-border bg-[#f0f0f0] text-[#333333] text-[18px] font-semibold text-right px-3 py-2.5 rounded-[10px] border-0 focus:outline-none focus:ring-2 focus:ring-[#1D249B]/30">
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Нижний блок с курсом обмена -->
+        <footer class="mt-6 text-left">
+            <p class="text-[14px] text-[#ADFF2F] mb-1.5">Indicative Exchange Rate</p>
+            <p id="rate-display" class="text-[17px] font-bold text-[#FFA500]">1 SGD = 0.7367 USD</p>
+        </footer>
+    </div>
+
+    <!-- Модальное окно выбора валюты (открывается при нажатии на стрелку/флаг) -->
+    <div id="currency-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white w-full max-w-[360px] rounded-[20px] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+            <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 class="text-[16px] font-bold text-gray-800">Select Currency</h2>
+                <button id="close-modal-btn" type="button" class="text-gray-400 hover:text-gray-700 p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-3 border-b border-gray-100">
+                <input id="currency-search" type="text" placeholder="Search currency (e.g. EUR, KGS, Rub)..." class="w-full px-3.5 py-2 bg-[#EFEFEF] rounded-lg text-sm text-gray-800 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#1D249B]/40">
+            </div>
+            <ul id="currency-list" class="overflow-y-auto currency-scroll divide-y divide-gray-50 p-2 flex-1">
+                <!-- Список валют заполняется через JS -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Элементы интерфейса
+        const amountInput = document.getElementById('amount-input');
+        const convertedInput = document.getElementById('converted-input');
+        const fromSelectorBtn = document.getElementById('from-selector-btn');
+        const toSelectorBtn = document.getElementById('to-selector-btn');
+        const fromFlag = document.getElementById('from-flag');
+        const toFlag = document.getElementById('to-flag');
+        const fromCodeEl = document.getElementById('from-code');
+        const toCodeEl = document.getElementById('to-code');
+        const swapBtn = document.getElementById('swap-btn');
+        const rateDisplay = document.getElementById('rate-display');
+
+        // Элементы модального окна
+        const currencyModal = document.getElementById('currency-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const currencySearch = document.getElementById('currency-search');
+        const currencyList = document.getElementById('currency-list');
+
+        // Состояние приложения
+        let exchangeRates = {};
+        let fromCurrency = 'SGD';
+        let toCurrency = 'USD';
+        let activeTarget = 'from'; // 'from' или 'to'
+
+        // Названия валют на английском
+        const currencyNames = new Intl.DisplayNames(['en'], { type: 'currency' });
+
+        // Получение кода страны для флага (обычно первые 2 буквы кода валюты)
+        function getCountryCode(currencyCode) {
+            const specialCases = {
+                'EUR': 'eu',
+                'GBP': 'gb',
+                'USD': 'us',
+                'AUD': 'au',
+                'CAD': 'ca',
+                'CHF': 'ch',
+                'JPY': 'jp',
+                'CNY': 'cn',
+                'SGD': 'sg',
+                'KGS': 'kg',
+                'RUB': 'ru',
+                'KZT': 'kz',
+                'UZS': 'uz',
+                'TRY': 'tr',
+                'AED': 'ae',
+                'INR': 'in',
+                'KRW': 'kr',
+                'BRL': 'br',
+                'XAF': 'cm',
+                'XOF': 'sn',
+                'XCD': 'ag',
+                'ANG': 'cw'
+            };
+            if (specialCases[currencyCode]) return specialCases[currencyCode];
+            return currencyCode.slice(0, 2).toLowerCase();
+        }
+
+        function getFlagUrl(currencyCode) {
+            return `https://flagcdn.com/w80/${getCountryCode(currencyCode)}.png`;
+        }
+
+        function getCurrencyFullName(code) {
+            try {
+                return currencyNames.of(code) || code;
+            } catch {
+                return code;
+            }
+        }
+
+        // Загрузка актуальных курсов для всех 160+ валют
+        async function fetchRates() {
+            try {
+                const res = await fetch('https://open.er-api.com/v6/latest/USD');
+                if (!res.ok) throw new Error('Network error');
+                const data = await res.json();
+                if (data.result === 'success') {
+                    exchangeRates = data.rates;
+                    updateUI();
+                    calculateFromTop();
+                }
+            } catch (err) {
+                console.error(err);
+                rateDisplay.textContent = 'Error loading live rates';
+            }
+        }
+
+        // Обновление флагов, кодов и строки курса
+        function updateUI() {
+            fromCodeEl.textContent = fromCurrency;
+            toCodeEl.textContent = toCurrency;
+            fromFlag.src = getFlagUrl(fromCurrency);
+            toFlag.src = getFlagUrl(toCurrency);
+
+            // Запасной вариант, если флаг не найден
+            fromFlag.onerror = () => { fromFlag.src = 'https://placehold.co/80x80/EFEFEF/333333?text=' + fromCurrency; };
+            toFlag.onerror = () => { toFlag.src = 'https://placehold.co/80x80/EFEFEF/333333?text=' + toCurrency; };
+
+            if (exchangeRates[fromCurrency] && exchangeRates[toCurrency]) {
+                const rate = exchangeRates[toCurrency] / exchangeRates[fromCurrency];
+                rateDisplay.textContent = `1 ${fromCurrency} = ${rate.toFixed(4)} ${toCurrency}`;
+            }
+        }
+
+        // Расчёт сверху вниз (Amount -> Converted Amount)
+        function calculateFromTop() {
+            const amount = parseFloat(amountInput.value);
+            if (isNaN(amount) || !exchangeRates[fromCurrency] || !exchangeRates[toCurrency]) {
+                convertedInput.value = '';
+                return;
+            }
+            const rate = exchangeRates[toCurrency] / exchangeRates[fromCurrency];
+            convertedInput.value = (amount * rate).toFixed(2);
+        }
+
+        // Обратный расчёт снизу вверх (Converted Amount -> Amount)
+        function calculateFromBottom() {
+            const converted = parseFloat(convertedInput.value);
+            if (isNaN(converted) || !exchangeRates[fromCurrency] || !exchangeRates[toCurrency]) {
+                amountInput.value = '';
+                return;
+            }
+            const rate = exchangeRates[fromCurrency] / exchangeRates[toCurrency];
+            amountInput.value = (converted * rate).toFixed(2);
+        }
+
+        // Обмен валют местами по нажатию синей кнопки
+        swapBtn.addEventListener('click', () => {
+            const temp = fromCurrency;
+            fromCurrency = toCurrency;
+            toCurrency = temp;
+            updateUI();
+            calculateFromTop();
+        });
+
+        amountInput.addEventListener('input', calculateFromTop);
+        convertedInput.addEventListener('input', calculateFromBottom);
+
+        // Открытие модального окна выбора валюты
+        function openModal(target) {
+            activeTarget = target;
+            currencySearch.value = '';
+            renderCurrencyList('');
+            currencyModal.classList.remove('hidden');
+            currencyModal.classList.add('flex');
+            currencySearch.focus();
+        }
+
+        function closeModal() {
+            currencyModal.classList.add('hidden');
+            currencyModal.classList.remove('flex');
+        }
+
+        fromSelectorBtn.addEventListener('click', () => openModal('from'));
+        toSelectorBtn.addEventListener('click', () => openModal('to'));
+        closeModalBtn.addEventListener('click', closeModal);
+        currencyModal.addEventListener('click', (e) => {
+            if (e.target === currencyModal) closeModal();
+        });
+
+        // Рендер списка валют с поиском
+        function renderCurrencyList(filter) {
+            const codes = Object.keys(exchangeRates).sort();
+            const query = filter.trim().toLowerCase();
+
+            const filtered = codes.filter(code => {
+                const name = getCurrencyFullName(code).toLowerCase();
+                return code.toLowerCase().includes(query) || name.includes(query);
+            });
+
+            currencyList.innerHTML = filtered.map(code => {
+                const name = getCurrencyFullName(code);
+                const isSelected = (activeTarget === 'from' && code === fromCurrency) ||
+                                   (activeTarget === 'to' && code === toCurrency);
+                return `
+                    <li>
+                        <button type="button" data-code="${code}" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-100 transition-colors text-left ${isSelected ? 'bg-blue-50 font-semibold' : ''}">
+                            <img src="${getFlagUrl(code)}" alt="${code}" class="w-8 h-8 rounded-full object-cover border border-gray-200 shrink-0" onerror="this.src='https://placehold.co/64x64/EFEFEF/333333?text=${code}'">
+                            <div class="flex-1 min-w-0">
+                                <div class="text-sm font-bold text-gray-900">${code}</div>
+                                <div class="text-xs text-gray-500 truncate">${name}</div>
+                            </div>
+                        </button>
+                    </li>
+                `;
+            }).join('');
+
+            // Обработка выбора валюты из списка
+            currencyList.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selectedCode = btn.getAttribute('data-code');
+                    if (activeTarget === 'from') {
+                        fromCurrency = selectedCode;
+                    } else {
+                        toCurrency = selectedCode;
+                    }
+                    updateUI();
+                    calculateFromTop();
+                    closeModal();
+                });
+            });
+        }
+
+        currencySearch.addEventListener('input', (e) => {
+            renderCurrencyList(e.target.value);
+        });
+
+        // Запуск при загрузке страницы
+        window.addEventListener('DOMContentLoaded', fetchRates);
+    </script>
+</body>
+</html>
