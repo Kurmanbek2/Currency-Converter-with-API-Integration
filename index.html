@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Currency Converter</title>
+    <!-- Иконка сайта во вкладке браузера (Favicon). Замените href на ссылку к вашей картинке или путь к файлу (например, "icon.png") -->
+    <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💱</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #008000;
+        }
+        /* Скрытие стрелок у числовых полей */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        /* Стилизация скроллбара для списка валют */
+        .currency-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .currency-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        .currency-scroll::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+        /* График */
+        #chart-svg { display: block; touch-action: pan-y; cursor: crosshair; }
+        #chart-tooltip {
+            position: absolute;
+            pointer-events: none;
+            background: #fff;
+            border-radius: 12px;
+            padding: 10px 14px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.12s;
+            z-index: 5;
+        }
+        .period-btn.active { background: #1D249B; color: #fff; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center px-5 py-8">
+
+    <div class="w-full max-w-[380px] flex flex-col">
+        <!-- Верхний заголовок -->
+        <header class="text-center mb-7">
+            <h1 class="text-[26px] font-bold text-[#BFFF00] tracking-tight mb-2">Currency Converter</h1>
+            <p class="text-[14px] text-[#BFFF00] leading-snug px-2">
+                Check live rates, set rate alerts, receive notifications and more.
+            </p>
+        </header>
+
+        <!-- Три быстрые кнопки валют (при нажатии меняют валюту в блоке Amount) -->
+        <div id="quick-currencies" class="flex justify-between gap-3 mb-5"></div>
+
+        <!-- Белая карточка конвертера -->
+        <main class="bg-white rounded-[20px] p-5 box-border w-full shadow-xl relative">
+
+            <!-- Верхняя секция: Amount -->
+            <div class="mb-2">
+                <label for="amount-input" class="block text-[13px] text-[#888888] mb-3">Amount</label>
+                <div class="flex items-center justify-between gap-2.5 w-full">
+                    <!-- Селектор исходной валюты -->
+                    <button id="from-selector-btn" type="button" class="flex items-center gap-2.5 shrink-0 focus:outline-none group">
+                        <img id="from-flag" src="https://flagcdn.com/w80/sg.png" alt="SGD" class="w-10 h-10 rounded-full object-cover border border-gray-100 shadow-sm shrink-0">
+                        <span id="from-code" class="text-[19px] font-bold text-[#1A1A1A] tracking-wide">SGD</span>
+                        <svg class="w-4 h-4 text-[#666666] group-hover:text-black transition-colors" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Поле ввода суммы -->
+                    <input id="amount-input" type="number" step="any" min="0" value="1000.00" class="flex-1 min-w-0 w-full max-w-[160px] box-border bg-[#f0f0f0] text-[#333333] text-[18px] font-semibold text-right px-3 py-2.5 rounded-[10px] border-0 focus:outline-none focus:ring-2 focus:ring-[#1D249B]/30">
+                </div>
+            </div>
+
+            <!-- Разделитель с синей кнопкой обмена -->
+            <div class="relative flex items-center justify-center my-6">
+                <div class="w-full h-[1px] bg-[#EAEAEA]"></div>
+                <button id="swap-btn" type="button" aria-label="Swap currencies" class="absolute w-11 h-11 rounded-full bg-[#1D249B] hover:bg-[#161c7a] active:scale-95 text-white flex items-center justify-center shadow-md transition-all cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Нижняя секция: Converted Amount -->
+            <div>
+                <label for="converted-input" class="block text-[13px] text-[#888888] mb-3">Converted Amount</label>
+                <div class="flex items-center justify-between gap-2.5 w-full">
+                    <!-- Селектор целевой валюты -->
+                    <button id="to-selector-btn" type="button" class="flex items-center gap-2.5 shrink-0 focus:outline-none group">
+                        <img id="to-flag" src="https://flagcdn.com/w80/us.png" alt="USD" class="w-10 h-10 rounded-full object-cover border border-gray-100 shadow-sm shrink-0">
+                        <span id="to-code" class="text-[19px] font-bold text-[#1A1A1A] tracking-wide">USD</span>
+                        <svg class="w-4 h-4 text-[#666666] group-hover:text-black transition-colors" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Поле результата (можно редактировать для обратного расчёта) -->
+                    <input id="converted-input" type="number" step="any" min="0" value="736.70" class="flex-1 min-w-0 w-full max-w-[160px] box-border bg-[#f0f0f0] text-[#333333] text-[18px] font-semibold text-right px-3 py-2.5 rounded-[10px] border-0 focus:outline-none focus:ring-2 focus:ring-[#1D249B]/30">
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Кнопка показа графика -->
+        <button id="track-btn" type="button" class="mt-5 w-full h-[46px] rounded-[14px] bg-[#66FF80] hover:bg-[#5aeb74] active:scale-[0.98] text-black text-[19px] font-bold transition-all cursor-pointer">
+            Track exchange rate
+        </button>
+
+        <!-- Панель с графиком курса -->
+        <section id="chart-panel" class="hidden mt-4 bg-white rounded-[20px] p-4 box-border w-full shadow-xl">
+            <div class="flex items-start justify-between gap-2 mb-3">
+                <div>
+                    <p id="chart-title" class="text-[16px] font-bold text-[#1A1A1A]">1 SGD = 0.7367 USD</p>
+                    <p id="chart-change" class="text-[13px] font-medium text-[#888888] mt-0.5">&nbsp;</p>
+                </div>
+            </div>
+
+            <!-- Переключатель периода -->
+            <div id="period-tabs" class="flex gap-2 mb-3">
+                <button type="button" data-period="7D"  class="period-btn px-3 py-1.5 rounded-full bg-[#f0f0f0] text-[#333333] text-[13px] font-semibold transition-colors">7D</button>
+                <button type="button" data-period="1M"  class="period-btn px-3 py-1.5 rounded-full bg-[#f0f0f0] text-[#333333] text-[13px] font-semibold transition-colors active">1M</button>
+                <button type="button" data-period="3M"  class="period-btn px-3 py-1.5 rounded-full bg-[#f0f0f0] text-[#333333] text-[13px] font-semibold transition-colors">3M</button>
+            </div>
+
+            <div id="chart-wrap" class="relative w-full" style="height:220px;">
+                <svg id="chart-svg" width="100%" height="220"></svg>
+                <div id="chart-tooltip"></div>
+                <div id="chart-status" class="absolute inset-0 flex items-center justify-center text-[14px] text-[#888888] text-center px-4">Loading...</div>
+            </div>
+        </section>
+
+        <!-- Нижний блок с курсом обмена -->
+        <footer class="mt-6 text-left">
+            <p class="text-[14px] text-[#ADFF2F] mb-1.5">Indicative Exchange Rate</p>
+            <p id="rate-display" class="text-[17px] font-bold text-[#FFA500]">1 SGD = 0.7367 USD</p>
+        </footer>
+    </div>
+
+    <!-- Модальное окно выбора валюты (открывается при нажатии на стрелку/флаг) -->
+    <div id="currency-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white w-full max-w-[360px] rounded-[20px] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+            <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+                <h2 class="text-[16px] font-bold text-gray-800">Select Currency</h2>
+                <button id="close-modal-btn" type="button" class="text-gray-400 hover:text-gray-700 p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-3 border-b border-gray-100">
+                <input id="currency-search" type="text" placeholder="Search currency (e.g. EUR, KGS, Rub)..." class="w-full px-3.5 py-2 bg-[#EFEFEF] rounded-lg text-sm text-gray-800 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#1D249B]/40">
+            </div>
+            <ul id="currency-list" class="overflow-y-auto currency-scroll divide-y divide-gray-50 p-2 flex-1">
+                <!-- Список валют заполняется через JS -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Элементы интерфейса
+        const amountInput = document.getElementById('amount-input');
+        const convertedInput = document.getElementById('converted-input');
+        const fromSelectorBtn = document.getElementById('from-selector-btn');
+        const toSelectorBtn = document.getElementById('to-selector-btn');
+        const fromFlag = document.getElementById('from-flag');
+        const toFlag = document.getElementById('to-flag');
+        const fromCodeEl = document.getElementById('from-code');
+        const toCodeEl = document.getElementById('to-code');
+        const swapBtn = document.getElementById('swap-btn');
+        const rateDisplay = document.getElementById('rate-display');
+        const quickBox = document.getElementById('quick-currencies');
+
+        // Элементы модального окна
+        const currencyModal = document.getElementById('currency-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const currencySearch = document.getElementById('currency-search');
+        const currencyList = document.getElementById('currency-list');
+
+        // Элементы графика
+        const trackBtn = document.getElementById('track-btn');
+        const chartPanel = document.getElementById('chart-panel');
+        const chartTitle = document.getElementById('chart-title');
+        const chartChange = document.getElementById('chart-change');
+        const chartWrap = document.getElementById('chart-wrap');
+        const chartSvg = document.getElementById('chart-svg');
+        const chartTooltip = document.getElementById('chart-tooltip');
+        const chartStatus = document.getElementById('chart-status');
+        const periodBtns = document.querySelectorAll('.period-btn');
+
+        // Состояние приложения
+        let exchangeRates = {};
+        let fromCurrency = 'SGD';
+        let toCurrency = 'USD';
+        let activeTarget = 'from'; // 'from' или 'to'
+
+        // Три быстрые кнопки сверху — меняйте коды валют здесь
+        const QUICK_CURRENCIES = ['KGS', 'RUB', 'USD'];
+
+        // Названия валют на английском
+        const currencyNames = new Intl.DisplayNames(['en'], { type: 'currency' });
+
+        // Получение кода страны для флага (обычно первые 2 буквы кода валюты)
+        function getCountryCode(currencyCode) {
+            const specialCases = {
+                'EUR': 'eu',
+                'GBP': 'gb',
+                'USD': 'us',
+                'AUD': 'au',
+                'CAD': 'ca',
+                'CHF': 'ch',
+                'JPY': 'jp',
+                'CNY': 'cn',
+                'SGD': 'sg',
+                'KGS': 'kg',
+                'RUB': 'ru',
+                'KZT': 'kz',
+                'UZS': 'uz',
+                'TRY': 'tr',
+                'AED': 'ae',
+                'INR': 'in',
+                'KRW': 'kr',
+                'BRL': 'br',
+                'XAF': 'cm',
+                'XOF': 'sn',
+                'XCD': 'ag',
+                'ANG': 'cw'
+            };
+            if (specialCases[currencyCode]) return specialCases[currencyCode];
+            return currencyCode.slice(0, 2).toLowerCase();
+        }
+
+        function getFlagUrl(currencyCode) {
+            return `https://flagcdn.com/w80/${getCountryCode(currencyCode)}.png`;
+        }
+
+        function getCurrencyFullName(code) {
+            try {
+                return currencyNames.of(code) || code;
+            } catch {
+                return code;
+            }
+        }
+
+        // ---------- Быстрые кнопки сверху ----------
+        function renderQuickButtons() {
+            quickBox.innerHTML = QUICK_CURRENCIES.map(code => `
+                <button type="button" data-code="${code}" class="flex-1 h-[70px] bg-white rounded-[16px] shadow-md flex items-center justify-center gap-2 active:scale-95 transition-transform cursor-pointer focus:outline-none">
+                    <img src="${getFlagUrl(code)}" alt="${code}" class="w-8 h-8 rounded-full object-cover shrink-0" onerror="this.src='https://placehold.co/64x64/EFEFEF/333333?text=${code}'">
+                    <span class="text-[15px] font-bold text-[#1A1A1A]">${code}</span>
+                </button>
+            `).join('');
+
+            quickBox.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const code = btn.getAttribute('data-code');
+                    if (code === fromCurrency) return;
+                    // Если выбранная валюта уже стоит снизу — меняем местами
+                    if (code === toCurrency) toCurrency = fromCurrency;
+                    fromCurrency = code;
+                    updateUI();
+                    calculateFromTop();
+                });
+            });
+        }
+
+        // Загрузка актуальных курсов для всех 160+ валют
+        async function fetchRates() {
+            try {
+                const res = await fetch('https://open.er-api.com/v6/latest/USD');
+                if (!res.ok) throw new Error('Network error');
+                const data = await res.json();
+                if (data.result === 'success') {
+                    exchangeRates = data.rates;
+                    updateUI();
+                    calculateFromTop();
+                }
+            } catch (err) {
+                console.error(err);
+                rateDisplay.textContent = 'Error loading live rates';
+            }
+        }
+
+        // Обновление флагов, кодов и строки курса
+        function updateUI() {
+            fromCodeEl.textContent = fromCurrency;
+            toCodeEl.textContent = toCurrency;
+            fromFlag.src = getFlagUrl(fromCurrency);
+            toFlag.src = getFlagUrl(toCurrency);
+
+            // Запасной вариант, если флаг не найден
+            fromFlag.onerror = () => { fromFlag.src = 'https://placehold.co/80x80/EFEFEF/333333?text=' + fromCurrency; };
+            toFlag.onerror = () => { toFlag.src = 'https://placehold.co/80x80/EFEFEF/333333?text=' + toCurrency; };
+
+            if (exchangeRates[fromCurrency] && exchangeRates[toCurrency]) {
+                const rate = exchangeRates[toCurrency] / exchangeRates[fromCurrency];
+                rateDisplay.textContent = `1 ${fromCurrency} = ${rate.toFixed(4)} ${toCurrency}`;
+            }
+
+            // Если график открыт — перерисовываем его под новую пару
+            if (chartOpen) loadChart();
+        }
+
+        // Расчёт сверху вниз (Amount -> Converted Amount)
+        function calculateFromTop() {
+            const amount = parseFloat(amountInput.value);
+            if (isNaN(amount) || !exchangeRates[fromCurrency] || !exchangeRates[toCurrency]) {
+                convertedInput.value = '';
+                return;
+            }
+            const rate = exchangeRates[toCurrency] / exchangeRates[fromCurrency];
+            convertedInput.value = (amount * rate).toFixed(2);
+        }
+
+        // Обратный расчёт снизу вверх (Converted Amount -> Amount)
+        function calculateFromBottom() {
+            const converted = parseFloat(convertedInput.value);
+            if (isNaN(converted) || !exchangeRates[fromCurrency] || !exchangeRates[toCurrency]) {
+                amountInput.value = '';
+                return;
+            }
+            const rate = exchangeRates[fromCurrency] / exchangeRates[toCurrency];
+            amountInput.value = (converted * rate).toFixed(2);
+        }
+
+        // Обмен валют местами по нажатию синей кнопки
+        swapBtn.addEventListener('click', () => {
+            const temp = fromCurrency;
+            fromCurrency = toCurrency;
+            toCurrency = temp;
+            updateUI();
+            calculateFromTop();
+        });
+
+        amountInput.addEventListener('input', calculateFromTop);
+        convertedInput.addEventListener('input', calculateFromBottom);
+
+        // Открытие модального окна выбора валюты
+        function openModal(target) {
+            activeTarget = target;
+            currencySearch.value = '';
+            renderCurrencyList('');
+            currencyModal.classList.remove('hidden');
+            currencyModal.classList.add('flex');
+            currencySearch.focus();
+        }
+
+        function closeModal() {
+            currencyModal.classList.add('hidden');
+            currencyModal.classList.remove('flex');
+        }
+
+        fromSelectorBtn.addEventListener('click', () => openModal('from'));
+        toSelectorBtn.addEventListener('click', () => openModal('to'));
+        closeModalBtn.addEventListener('click', closeModal);
+        currencyModal.addEventListener('click', (e) => {
+            if (e.target === currencyModal) closeModal();
+        });
+
+        // Рендер списка валют с поиском
+        function renderCurrencyList(filter) {
+            const codes = Object.keys(exchangeRates).sort();
+            const query = filter.trim().toLowerCase();
+
+            const filtered = codes.filter(code => {
+                const name = getCurrencyFullName(code).toLowerCase();
+                return code.toLowerCase().includes(query) || name.includes(query);
+            });
+
+            currencyList.innerHTML = filtered.map(code => {
+                const name = getCurrencyFullName(code);
+                const isSelected = (activeTarget === 'from' && code === fromCurrency) ||
+                                   (activeTarget === 'to' && code === toCurrency);
+                return `
+                    <li>
+                        <button type="button" data-code="${code}" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-gray-100 transition-colors text-left ${isSelected ? 'bg-blue-50 font-semibold' : ''}">
+                            <img src="${getFlagUrl(code)}" alt="${code}" class="w-8 h-8 rounded-full object-cover border border-gray-200 shrink-0" onerror="this.src='https://placehold.co/64x64/EFEFEF/333333?text=${code}'">
+                            <div class="flex-1 min-w-0">
+                                <div class="text-sm font-bold text-gray-900">${code}</div>
+                                <div class="text-xs text-gray-500 truncate">${name}</div>
+                            </div>
+                        </button>
+                    </li>
+                `;
+            }).join('');
+
+            // Обработка выбора валюты из списка
+            currencyList.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selectedCode = btn.getAttribute('data-code');
+                    if (activeTarget === 'from') {
+                        fromCurrency = selectedCode;
+                    } else {
+                        toCurrency = selectedCode;
+                    }
+                    updateUI();
+                    calculateFromTop();
+                    closeModal();
+                });
+            });
+        }
+
+        currencySearch.addEventListener('input', (e) => {
+            renderCurrencyList(e.target.value);
+        });
+
+        // =====================================================
+        //                    ГРАФИК КУРСА
+        // =====================================================
+        // Источник истории: бесплатный currency-api (fawazahmed0), есть KGS и 200+ валют,
+        // данные по дням. Первый URL — основной, второй — запасной.
+        const HISTORY_URLS = (date, base) => [
+            `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/${base}.json`,
+            `https://${date === 'latest' ? 'latest' : date}.currency-api.pages.dev/v1/currencies/${base}.json`
+        ];
+
+        // days — глубина периода, step — шаг между точками (в днях)
+        const PERIODS = {
+            '7D': { days: 7,   step: 1 },
+            '1M': { days: 30,  step: 1 },
+            '3M': { days: 90,  step: 3 }
+        };
+
+        const CHART_COLOR = '#1D249B';   // цвет линии графика (синий, как кнопка обмена)
+        const CHART_HEIGHT = 220;
+
+        let chartOpen = false;
+        let currentPeriod = '1M';
+        let chartRequestId = 0;
+        let chartPoints = [];            // [{ date: Date, value: number }]
+        let chartGeom = null;            // геометрия для наведения
+        const historyCache = {};         // `${base}|${date}` -> объект курсов
+
+        function buildDates(period) {
+            const { days, step } = PERIODS[period];
+            const now = new Date();
+            const out = [];
+            for (let d = days; d > 0; d -= step) {
+                const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - d));
+                out.push(dt.toISOString().slice(0, 10));
+            }
+            out.push('latest');
+            return out;
+        }
+
+        async function fetchDay(base, date) {
+            const b = base.toLowerCase();
+            const key = `${b}|${date}`;
+            if (date !== 'latest' && historyCache[key]) return historyCache[key];
+
+            for (const url of HISTORY_URLS(date, b)) {
+                try {
+                    const res = await fetch(url);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    if (!data[b]) continue;
+                    const item = { date: data.date, rates: data[b] };
+                    if (date !== 'latest') historyCache[key] = item;
+                    return item;
+                } catch (e) { /* пробуем запасной адрес */ }
+            }
+            return null;
+        }
+
+        // Параллельная загрузка с ограничением количества запросов
+        async function mapLimit(items, limit, fn) {
+            const results = new Array(items.length);
+            let next = 0;
+            const workers = Array.from({ length: limit }, async () => {
+                while (next < items.length) {
+                    const i = next++;
+                    results[i] = await fn(items[i]);
+                }
+            });
+            await Promise.all(workers);
+            return results;
+        }
+
+        function fmtRate(v) {
+            const d = v >= 100 ? 2 : v >= 1 ? 4 : v >= 0.01 ? 5 : 6;
+            return v.toFixed(d);
+        }
+
+        function fmtDate(d) {
+            return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function setStatus(text) {
+            if (text) {
+                chartStatus.textContent = text;
+                chartStatus.style.display = 'flex';
+            } else {
+                chartStatus.style.display = 'none';
+            }
+        }
+
+        async function loadChart() {
+            const reqId = ++chartRequestId;
+            const base = fromCurrency;
+            const quote = toCurrency;
+            const q = quote.toLowerCase();
+
+            chartTitle.textContent = `1 ${base} = ${rateDisplay.textContent.split('=')[1] ? rateDisplay.textContent.split('=')[1].trim() : ''}`;
+            chartChange.innerHTML = '&nbsp;';
+            chartChange.style.color = '#888888';
+            chartSvg.innerHTML = '';
+            chartTooltip.style.opacity = 0;
+            setStatus('Loading...');
+
+            const dates = buildDates(currentPeriod);
+            const days = await mapLimit(dates, 8, d => fetchDay(base, d));
+            if (reqId !== chartRequestId) return; // пользователь уже выбрал другую пару/период
+
+            const points = days
+                .filter(d => d && typeof d.rates[q] === 'number')
+                .map(d => ({ date: new Date(d.date + 'T00:00:00Z'), value: d.rates[q] }));
+
+            if (points.length < 2) {
+                chartPoints = [];
+                setStatus('Could not load rate history for this pair');
+                return;
+            }
+
+            chartPoints = points;
+            setStatus('');
+            drawChart();
+
+            const first = points[0].value;
+            const last = points[points.length - 1].value;
+            const pct = ((last - first) / first) * 100;
+            chartTitle.textContent = `1 ${base} = ${fmtRate(last)} ${quote}`;
+            chartChange.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% · ${currentPeriod}`;
+            chartChange.style.color = pct >= 0 ? '#0a8a3a' : '#d03030';
+        }
+
+        function drawChart() {
+            if (!chartPoints.length) return;
+            const W = chartWrap.clientWidth;
+            const H = CHART_HEIGHT;
+            const padL = 6, padR = 52, padT = 14, padB = 14;
+            const n = chartPoints.length;
+            const vals = chartPoints.map(p => p.value);
+            const dMin = Math.min(...vals);
+            const dMax = Math.max(...vals);
+
+            let min = dMin, max = dMax;
+            if (min === max) { min *= 0.999; max *= 1.001; }
+            const span = max - min;
+            min -= span * 0.12;
+            max += span * 0.12;
+
+            const stepX = (W - padL - padR) / (n - 1);
+            const x = i => padL + i * stepX;
+            const y = v => padT + (max - v) * (H - padT - padB) / (max - min);
+
+            // Горизонтальные линии и подписи справа
+            const ticks = [dMax, (dMax + dMin) / 2, dMin];
+            let grid = '';
+            ticks.forEach(t => {
+                grid += `<line x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}" stroke="#E3E3E3" stroke-width="1"/>`;
+                grid += `<text x="${W - padR + 8}" y="${y(t) + 4}" font-size="12" fill="#888888" font-family="Roboto, sans-serif">${fmtRate(t)}</text>`;
+            });
+
+            const path = chartPoints.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+            const lastX = x(n - 1), lastY = y(chartPoints[n - 1].value);
+
+            chartSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+            chartSvg.innerHTML = `
+                ${grid}
+                <path d="${path}" fill="none" stroke="${CHART_COLOR}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+                <circle cx="${lastX}" cy="${lastY}" r="6" fill="${CHART_COLOR}"/>
+                <circle id="hover-dot" cx="0" cy="0" r="5" fill="#fff" stroke="${CHART_COLOR}" stroke-width="2.2" style="display:none"/>
+            `;
+
+            chartGeom = { W, H, padL, padR, stepX, x, y, n };
+        }
+
+        function showHover(clientX) {
+            if (!chartGeom || !chartPoints.length) return;
+            const { W, padL, stepX, x, y, n } = chartGeom;
+            const rect = chartSvg.getBoundingClientRect();
+            let idx = Math.round((clientX - rect.left - padL) / stepX);
+            idx = Math.max(0, Math.min(n - 1, idx));
+            const p = chartPoints[idx];
+            const px = x(idx), py = y(p.value);
+
+            const dot = document.getElementById('hover-dot');
+            dot.setAttribute('cx', px);
+            dot.setAttribute('cy', py);
+            dot.style.display = 'block';
+
+            chartTooltip.innerHTML = `
+                <div style="font-size:13px;font-weight:500;color:#888888;margin-bottom:3px;">${fmtDate(p.date)}</div>
+                <div style="font-size:14px;font-weight:700;color:${CHART_COLOR};">1 ${fromCurrency} = ${fmtRate(p.value)} ${toCurrency}</div>
+            `;
+            chartTooltip.style.opacity = 1;
+            const tw = chartTooltip.offsetWidth, th = chartTooltip.offsetHeight;
+            let left = Math.max(0, Math.min(W - tw, px - tw / 2));
+            let top = py - th - 14;
+            if (top < 0) top = py + 14;
+            chartTooltip.style.left = left + 'px';
+            chartTooltip.style.top = top + 'px';
+        }
+
+        function hideHover() {
+            chartTooltip.style.opacity = 0;
+            const dot = document.getElementById('hover-dot');
+            if (dot) dot.style.display = 'none';
+        }
+
+        chartSvg.addEventListener('pointermove', e => showHover(e.clientX));
+        chartSvg.addEventListener('pointerdown', e => showHover(e.clientX));
+        chartSvg.addEventListener('pointerleave', hideHover);
+
+        // Кнопка "Track exchange rate" — показать / скрыть график
+        trackBtn.addEventListener('click', () => {
+            chartOpen = !chartOpen;
+            chartPanel.classList.toggle('hidden', !chartOpen);
+            trackBtn.textContent = chartOpen ? 'Hide chart' : 'Track exchange rate';
+            if (chartOpen) {
+                loadChart();
+                chartPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        });
+
+        // Переключение периода
+        periodBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentPeriod = btn.getAttribute('data-period');
+                periodBtns.forEach(b => b.classList.toggle('active', b === btn));
+                loadChart();
+            });
+        });
+
+        window.addEventListener('resize', () => { if (chartOpen) drawChart(); });
+
+        // Запуск при загрузке страницы
+        window.addEventListener('DOMContentLoaded', () => {
+            renderQuickButtons();
+            fetchRates();
+        });
+    </script>
+</body>
+</html>
